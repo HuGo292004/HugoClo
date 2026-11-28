@@ -9,7 +9,7 @@ const protect = require("../middleware/authMiddleware");
 const adminOnly = require("../middleware/adminMiddleware");
 const {
   createOrder, getMyOrders, getOrderById, cancelOrder,
-  getAllOrdersAdmin, updateOrderStatus,
+  getAllOrdersAdmin, updateOrderStatus, getDashboardStatsAdmin,
 } = require("../controllers/order/orderController");
 const {
   vnpayReturn, momoIPN, momoReturn,
@@ -20,7 +20,8 @@ router.get( "/vnpay-return",  vnpayReturn);
 router.post("/momo-ipn",      momoIPN);
 router.get( "/momo-return",   momoReturn);
 
-// ── [ADMIN] Quản lý đơn hàng ──────────────────────────────
+// ── [ADMIN] Thống kê Dashboard & Quản lý đơn hàng ─────────
+router.get( "/admin/dashboard",        protect, adminOnly, getDashboardStatsAdmin);
 router.get( "/admin/all",              protect, adminOnly, getAllOrdersAdmin);
 router.put( "/admin/:id/status",       protect, adminOnly, updateOrderStatus);
 

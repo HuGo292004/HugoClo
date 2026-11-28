@@ -9,6 +9,7 @@ const cartRoutes     = require("./routes/cartRoutes");
 const reviewRoutes   = require("./routes/reviewRoutes");
 const orderRoutes    = require('./routes/orderRoutes');
 const userRoutes     = require('./routes/userRoutes');
+const settingRoutes  = require('./routes/settingRoutes');
 
 app.use(cors({
   origin: [
@@ -26,6 +27,7 @@ app.use("/api/carts",      cartRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use('/api/orders',     orderRoutes);
 app.use('/api/user',       userRoutes);
+app.use('/api/settings',   settingRoutes);
 app.get("/", (req, res) => {
   res.send("Welcome to the HugoClo API");
 });

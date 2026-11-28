@@ -5,6 +5,7 @@
 const Order   = require("../../models/Order");
 const Cart    = require("../../models/Cart");
 const Product = require("../../models/Product");
+const User    = require("../../models/User");
 const vnpay   = require("../../services/vnpayService");
 const momo    = require("../../services/momoService");
 
@@ -325,4 +326,198 @@ const updateOrderStatus = async (req, res) => {
   }
 };
 
-module.exports = { createOrder, getMyOrders, getOrderById, cancelOrder, getAllOrdersAdmin, updateOrderStatus };
+// ─────────────────────────────────────────────────────────────
+// GET /api/orders/admin/dashboard
+// [ADMIN] Tổng hợp số liệu thực tế từ MongoDB cho trang Dashboard
+// ─────────────────────────────────────────────────────────────
+const getDashboardStatsAdmin = async (req, res) => {
+  try {
+    const now = new Date();
+
+    // Mốc thời gian hôm nay & hôm qua
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfYesterday = new Date(startOfToday);
+    startOfYesterday.setDate(startOfYesterday.getDate() - 1);
+
+    // Mốc đầu tháng này & đầu tháng trước
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+
+    // Mốc 7 ngày gần nhất & 7 ngày trước đó
+    const startOf7Days = new Date(startOfToday);
+    startOf7Days.setDate(startOf7Days.getDate() - 6);
+    const startOfPrev7Days = new Date(startOf7Days);
+    startOfPrev7Days.setDate(startOfPrev7Days.getDate() - 7);
+
+    const activeOrderFilter = { isArchived: { $ne: true } };
+
+    const [
+      totalProducts,
+      newProductsThisMonth,
+      totalCustomers,
+      newCustomersThisMonth,
+      todayOrders,
+      yesterdayOrders,
+      monthRevenueAgg,
+      lastMonthRevenueAgg,
+      totalRevenueAgg,
+      ordersLast14Days,
+      statusGroups,
+      recentProducts,
+    ] = await Promise.all([
+      Product.countDocuments(),
+      Product.countDocuments({ createdAt: { $gte: startOfMonth } }),
+      User.countDocuments({ role: 'user' }),
+      User.countDocuments({ role: 'user', createdAt: { $gte: startOfMonth } }),
+      Order.countDocuments({ ...activeOrderFilter, createdAt: { $gte: startOfToday } }),
+      Order.countDocuments({
+        ...activeOrderFilter,
+        createdAt: { $gte: startOfYesterday, $lt: startOfToday },
+      }),
+      Order.aggregate([
+        {
+          $match: {
+            ...activeOrderFilter,
+            createdAt: { $gte: startOfMonth },
+            orderStatus: { $ne: 'cancelled' },
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$totalAmount' } } },
+      ]),
+      Order.aggregate([
+        {
+          $match: {
+            ...activeOrderFilter,
+            createdAt: { $gte: startOfLastMonth, $lt: startOfMonth },
+            orderStatus: { $ne: 'cancelled' },
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$totalAmount' } } },
+      ]),
+      Order.aggregate([
+        {
+          $match: {
+            ...activeOrderFilter,
+            orderStatus: { $ne: 'cancelled' },
+          },
+        },
+        { $group: { _id: null, total: { $sum: '$totalAmount' } } },
+      ]),
+      Order.find({
+        ...activeOrderFilter,
+        createdAt: { $gte: startOfPrev7Days },
+        orderStatus: { $ne: 'cancelled' },
+      })
+        .select('totalAmount createdAt')
+        .lean(),
+      Order.aggregate([
+        { $match: activeOrderFilter },
+        { $group: { _id: '$orderStatus', count: { $sum: 1 } } },
+      ]),
+      Product.find()
+        .populate('category', 'name')
+        .sort({ createdAt: -1 })
+        .limit(8)
+        .lean(),
+    ]);
+
+    const monthRevenue = monthRevenueAgg[0]?.total || 0;
+    const lastMonthRevenue = lastMonthRevenueAgg[0]?.total || 0;
+    const totalRevenue = totalRevenueAgg[0]?.total || 0;
+
+    // Tính doanh thu từng ngày trong 7 ngày gần nhất
+    const dayLabels = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const revenue7Days = [];
+    let current7DaysTotal = 0;
+    let prev7DaysTotal = 0;
+
+    for (let i = 0; i < 7; i++) {
+      const dStart = new Date(startOf7Days);
+      dStart.setDate(dStart.getDate() + i);
+      const dEnd = new Date(dStart);
+      dEnd.setDate(dEnd.getDate() + 1);
+
+      const dayOrders = ordersLast14Days.filter((o) => {
+        const t = new Date(o.createdAt);
+        return t >= dStart && t < dEnd;
+      });
+      const rev = dayOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+      current7DaysTotal += rev;
+
+      revenue7Days.push({
+        day: dayLabels[dStart.getDay()],
+        date: `${String(dStart.getDate()).padStart(2, '0')}/${String(dStart.getMonth() + 1).padStart(2, '0')}`,
+        revenue: rev,
+        orders: dayOrders.length,
+      });
+    }
+
+    ordersLast14Days.forEach((o) => {
+      const t = new Date(o.createdAt);
+      if (t >= startOfPrev7Days && t < startOf7Days) {
+        prev7DaysTotal += o.totalAmount || 0;
+      }
+    });
+
+    const maxDayRev = Math.max(...revenue7Days.map((d) => d.revenue), 1);
+    const revenue7DaysWithPct = revenue7Days.map((d) => ({
+      ...d,
+      pct: d.revenue > 0 ? Math.max(8, Math.round((d.revenue / maxDayRev) * 100)) : 0,
+    }));
+
+    // Phân bố trạng thái đơn hàng
+    const statusMap = {};
+    let totalOrders = 0;
+    statusGroups.forEach((g) => {
+      statusMap[g._id] = g.count;
+      totalOrders += g.count;
+    });
+
+    const pendingCount = statusMap.pending || 0;
+    const processingCount = (statusMap.confirmed || 0) + (statusMap.shipping || 0);
+    const completedCount = statusMap.delivered || 0;
+    const cancelledCount = statusMap.cancelled || 0;
+
+    const calcPct = (c) => (totalOrders > 0 ? Math.round((c / totalOrders) * 100) : 0);
+
+    const orderStatusBreakdown = [
+      { key: 'pending',    label: 'Chờ Xác Nhận', count: pendingCount,    pct: calcPct(pendingCount),    color: '#3b82f6' },
+      { key: 'processing', label: 'Đang Xử Lý',   count: processingCount, pct: calcPct(processingCount), color: '#f97316' },
+      { key: 'completed',  label: 'Hoàn Thành',   count: completedCount,  pct: calcPct(completedCount),  color: '#22c55e' },
+      { key: 'cancelled',  label: 'Đã Hủy',       count: cancelledCount,  pct: calcPct(cancelledCount),  color: '#ef4444' },
+    ];
+
+    res.json({
+      kpis: {
+        totalProducts,
+        newProductsThisMonth,
+        totalCustomers,
+        newCustomersThisMonth,
+        todayOrders,
+        yesterdayOrders,
+        totalOrders,
+        monthRevenue,
+        lastMonthRevenue,
+        totalRevenue,
+      },
+      revenue7Days: revenue7DaysWithPct,
+      revenue7DaysTotal: current7DaysTotal,
+      prev7DaysTotal,
+      orderStatusBreakdown,
+      recentProducts,
+    });
+  } catch (err) {
+    console.error('[getDashboardStatsAdmin]', err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+module.exports = {
+  createOrder,
+  getMyOrders,
+  getOrderById,
+  cancelOrder,
+  getAllOrdersAdmin,
+  updateOrderStatus,
+  getDashboardStatsAdmin,
+};

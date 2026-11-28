@@ -188,7 +188,13 @@ cd HugoClo
    ```
    Mở file `.env` và điền chuỗi kết nối MongoDB cùng thông tin Cloudinary, VNPay, MoMo (xem chi tiết tại [Mục Cấu Hình .env](#-cấu-hình-biến-môi-trường-env)).
 
-4. **Khởi chạy Backend Server:**
+4. **(Tùy chọn) Bổ sung dữ liệu sản phẩm mẫu vào MongoDB:**
+   ```bash
+   npm run seed
+   ```
+   *(Script tự động thêm 31 sản phẩm mẫu đa dạng Nam/Nữ/Unisex/Sale, không xóa dữ liệu cũ và tự bỏ qua nếu đã tồn tại).*
+
+5. **Khởi chạy Backend Server:**
    - Chế độ phát triển (tự động reload khi sửa code bằng `nodemon`):
      ```bash
      npm run dev
