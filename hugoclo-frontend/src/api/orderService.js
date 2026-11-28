@@ -62,3 +62,11 @@ export const updateOrderStatusAdmin = async (id, status, cancelReason = '') => {
   const { data } = await api.put(`/orders/admin/${id}/status`, { status, cancelReason });
   return data;
 };
+
+/**
+ * [ADMIN] Lấy thống kê tổng hợp Dashboard từ MongoDB
+ */
+export const fetchDashboardStatsAdmin = async () => {
+  const { data } = await api.get('/orders/admin/dashboard');
+  return data;
+};

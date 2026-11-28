@@ -5,23 +5,21 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
-  AppstoreOutlined, ShoppingOutlined, TagOutlined,
-  ShoppingCartOutlined, TeamOutlined, BarChartOutlined,
+  AppstoreOutlined, ShoppingOutlined,
+  ShoppingCartOutlined, TeamOutlined,
   SettingOutlined, LogoutOutlined, BellOutlined,
   DownOutlined, HomeOutlined, MenuOutlined
 } from '@ant-design/icons';
-import { Avatar, Badge, Dropdown, message } from 'antd';
+import { Avatar, Dropdown, message } from 'antd';
 import { useAuth } from '../../context/AuthContext';
 import hugocloLogo from '../../assets/hugoclo_logo.png';
 
 const navItems = [
-  { key: '/admin',            label: 'Dashboard',   icon: <AppstoreOutlined /> },
-  { key: '/admin/products',   label: 'Sản Phẩm',    icon: <ShoppingOutlined /> },
-  { key: '/admin/categories', label: 'Danh Mục',    icon: <TagOutlined /> },
-  { key: '/admin/orders',     label: 'Đơn Hàng',    icon: <ShoppingCartOutlined /> },
-  { key: '/admin/customers',  label: 'Khách Hàng',  icon: <TeamOutlined /> },
-  { key: '/admin/analytics',  label: 'Phân Tích',   icon: <BarChartOutlined /> },
-  { key: '/admin/settings',   label: 'Cài Đặt',     icon: <SettingOutlined /> },
+  { key: '/admin',           label: 'Dashboard',  icon: <AppstoreOutlined /> },
+  { key: '/admin/products',  label: 'Sản Phẩm',   icon: <ShoppingOutlined /> },
+  { key: '/admin/orders',    label: 'Đơn Hàng',   icon: <ShoppingCartOutlined /> },
+  { key: '/admin/customers', label: 'Khách Hàng', icon: <TeamOutlined /> },
+  { key: '/admin/settings',  label: 'Cài Đặt',    icon: <SettingOutlined /> },
 ];
 
 const AdminLayout = ({ children, breadcrumb, title, headerRight }) => {
@@ -40,6 +38,17 @@ const AdminLayout = ({ children, breadcrumb, title, headerRight }) => {
   };
 
   const userMenuItems = [
+    {
+      key: 'settings',
+      label: (
+        <button
+          onClick={() => navigate('/admin/settings')}
+          className="flex items-center gap-2 bg-transparent border-none cursor-pointer text-[13px] text-[#444] p-0 w-full"
+        >
+          <SettingOutlined /> Cài Đặt Hệ Thống
+        </button>
+      ),
+    },
     {
       key: 'home',
       label: (
@@ -157,23 +166,28 @@ const AdminLayout = ({ children, breadcrumb, title, headerRight }) => {
             </button>
 
             <div>
-              <p className="text-[11px] font-bold text-[#bbb] uppercase tracking-[0.08em] m-0 mb-0.5">
-                {breadcrumb}
-              </p>
+              {breadcrumb && (
+                <p className="text-[11px] font-bold text-[#bbb] uppercase tracking-[0.08em] m-0 mb-0.5">
+                  {breadcrumb}
+                </p>
+              )}
               <h1 className="text-[20px] md:text-[22px] font-black text-[#1a1a1a] m-0 leading-tight">{title}</h1>
             </div>
           </div>
           <div className="flex items-center gap-2 md:gap-3">
             {headerRight}
-            <Badge count={3} size="small">
-              <button className="w-9 h-9 md:w-10 md:h-10 rounded-full border-[1.5px] border-[#ebebeb] bg-white flex items-center justify-center text-[#555] hover:border-[#1a1a1a] transition-colors cursor-pointer">
-                <BellOutlined className="text-[16px] md:text-[18px]" />
-              </button>
-            </Badge>
+            <button
+              onClick={() => navigate('/admin/orders')}
+              title="Quản lý đơn hàng"
+              className="w-9 h-9 md:w-10 md:h-10 rounded-full border-[1.5px] border-[#ebebeb] bg-white flex items-center justify-center text-[#555] hover:border-[#1a1a1a] transition-colors cursor-pointer"
+            >
+              <BellOutlined className="text-[16px] md:text-[18px]" />
+            </button>
             <Dropdown menu={{ items: userMenuItems }} trigger={['click']} placement="bottomRight">
               <button className="flex items-center gap-2 px-1 md:px-2 py-1.5 rounded-lg hover:bg-[#f5f5f5] cursor-pointer border-none bg-transparent transition-colors">
                 <Avatar
                   size={32}
+                  src={user?.avatar || undefined}
                   style={{ background: 'linear-gradient(135deg,#667eea,#764ba2)', fontSize: 13, fontWeight: 700 }}
                 >
                   {user?.fullName?.[0] || 'A'}

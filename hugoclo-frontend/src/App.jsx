@@ -21,6 +21,7 @@ import AdminDashboard from './pages/AdminPage/AdminDashboard';
 import AdminProductsPage from './pages/AdminPage/AdminProductsPage';
 import AdminOrdersPage from './pages/AdminPage/AdminOrdersPage';
 import AdminUsersPage from './pages/AdminPage/AdminUsersPage';
+import AdminSettingsPage from './pages/AdminPage/AdminSettingsPage';
 import PrivateAdminRoute from './components/PrivateAdminRoute';
 import PrivateUserRoute from './components/PrivateUserRoute';
 import CheckoutPage from './pages/CheckoutPage/CheckoutPage';
@@ -164,6 +165,16 @@ function App() {
               element={
                 <PrivateAdminRoute>
                   <AdminUsersPage />
+                </PrivateAdminRoute>
+              }
+            />
+
+            {/* Admin Settings */}
+            <Route
+              path="/admin/settings"
+              element={
+                <PrivateAdminRoute>
+                  <AdminSettingsPage />
                 </PrivateAdminRoute>
               }
             />

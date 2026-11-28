@@ -43,8 +43,16 @@ export const AuthProvider = ({ children }) => {
         setUser(null);
     }, []);
 
+    const updateUser = useCallback((partialUser) => {
+        setUser((prev) => {
+            const next = { ...(prev || {}), ...partialUser };
+            localStorage.setItem('user', JSON.stringify(next));
+            return next;
+        });
+    }, []);
+
     return (
-        <AuthContext.Provider value={{ user, token, login, register, logout, isLoggedIn: !!token }}>
+        <AuthContext.Provider value={{ user, token, login, register, logout, updateUser, isLoggedIn: !!token }}>
             {children}
         </AuthContext.Provider>
     );
